@@ -1742,11 +1742,20 @@ const MAP_ENABLED = (() => { try{ const v = new URLSearchParams(location.search)
 const MAP_WORLDS = [
   {n: 'Sharp Keys', col: '#ff7a45', bg: 'linear-gradient(160deg,#5a2412,#24163f)', keys: ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'], boss: 'Metronome Max', face: '🤖', f: 1.3, taunt: 'Tick, tock. Think you know your sharp keys? Beat my clock!'},
   {n: 'Flat Keys', col: '#4c8dff', bg: 'linear-gradient(160deg,#123070,#1a1440)', keys: ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'], boss: 'DJ Flat-Top', face: '😎', f: 1.1, taunt: 'Flats are my whole vibe. You can\'t keep up with this mix!'},
-  {n: 'Minor', col: '#b05cff', bg: 'linear-gradient(160deg,#3a1460,#1a1440)', keys: ['A:nat', 'E:nat', 'D:nat', 'G:nat', 'A:harm', 'E:harm', 'D:harm', 'A:mel', 'E:mel'], boss: 'Minor Mona', face: '🦉', f: 1.1, taunt: 'Natural, harmonic, melodic... I know every minor by heart. Do you?'},
+  // Minor worlds (David 2026-12-01): every natural minor, then every harmonic, then every melodic, one form per world, never mixed
+  {n: 'Natural Minor', col: '#b05cff', bg: 'linear-gradient(160deg,#3a1460,#1a1440)', keys: MINOR_ORDER.map(t => t + ':nat'), boss: 'Minor Mona', face: '🦉', f: 1.1, taunt: 'Fifteen natural minors and I know every one. Do you?'},
   // World 4 = the key signature ladder's 9 levels (their stars are the ladder's stars); its duel asks "name the key signature"
   {n: 'Key Signatures', col: '#19c3a6', bg: 'linear-gradient(160deg,#0d4440,#151a40)', keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], ladder: true, duelKeys: ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'], boss: 'The Signature', face: '🎩', f: 1.0, taunt: 'Sharps, flats, I read them all in a blink. Name them faster than me!'},
   {n: 'Modes', col: '#ff4fa3', bg: 'linear-gradient(160deg,#55143f,#1a1440)', keys: ['D:dor', 'E:phr', 'F:lyd', 'G:mix', 'A:aeo', 'B:loc', 'C:dor', 'C:mix'], boss: 'Mode Master', face: '👑', f: 0.95, taunt: 'Seven modes, one master. Show me what you\'ve got!'},
+  // added at the end so saved stars and teacher links keep their world numbers; MAP_ORDER shows them after Natural Minor
+  {n: 'Harmonic Minor', col: '#8a5cff', bg: 'linear-gradient(160deg,#2e1666,#1a1440)', keys: MINOR_ORDER.map(t => t + ':harm'), boss: 'Harmonic Hex', face: '🧙', f: 1.05, taunt: 'Raise that 7th or face my spell. Every harmonic minor, no slips!'},
+  {n: 'Melodic Minor', col: '#d65cff', bg: 'linear-gradient(160deg,#4a1460,#1a1440)', keys: MINOR_ORDER.map(t => t + ':mel'), boss: 'Melody Siren', face: '🧜', f: 1.0, taunt: 'Up with a raised 6th and 7th, down as natural. Can you follow my song?'},
 ];
+// The order worlds appear on the map (storage numbers stay fixed): Sharp, Flat, Natural, Harmonic, Melodic, Key Signatures, Modes
+const MAP_ORDER = [0, 1, 2, 5, 6, 3, 4];
+const wNum = w => MAP_ORDER.indexOf(w) + 1;   // the world number students see
+const wNext = w => { const j = MAP_ORDER.indexOf(w); return j >= 0 && j < MAP_ORDER.length - 1 ? MAP_ORDER[j + 1] : null; };
+const wPrev = w => { const j = MAP_ORDER.indexOf(w); return j > 0 ? MAP_ORDER[j - 1] : null; };
 const MAP_SOON = [];
 // Ranked tiers (best finished CHAOS score) and the daily challenge's scales: see RANKED TIERS + DAILY CHALLENGE further down
 const TIERS = [[0, '🥉', 'Bronze'], [1000, '🥈', 'Silver'], [1800, '🥇', 'Gold'], [2600, '💠', 'Platinum'], [3400, '💎', 'Diamond'], [4500, '👑', 'Champion']];
@@ -2729,7 +2738,7 @@ function updateHUD(){
   const hideKey = q && q.type === 'ksname';   // naming the key: don't show it
   $('#hudKey').textContent = q ? (hideKey ? 'KEY SIGNATURE' : ksQ(q) ? q.name.toUpperCase() : scaleName(q.key).toUpperCase()) : '—';
   $('#ladder').style.visibility = hideKey ? 'hidden' : '';
-  const tag = $('#modeTag'); tag.textContent = r.duel ? 'BOSS DUEL' : r.level && r.level.daily ? 'DAILY CHALLENGE' : r.level ? `WORLD ${r.level.w + 1} · LEVEL ${r.level.i + 1}` : r.ladder ? `KEY SIGS · LEVEL ${r.ladder.lv + 1}` : (r.deg ? 'DEGREES · ' : '') + MN(r.mode); tag.classList.toggle('chaos', r.mode === 'chaos'); tag.classList.toggle('nova', r.mode === 'nova');
+  const tag = $('#modeTag'); tag.textContent = r.duel ? 'BOSS DUEL' : r.level && r.level.daily ? 'DAILY CHALLENGE' : r.level ? `WORLD ${wNum(r.level.w)} · LEVEL ${r.level.i + 1}` : r.ladder ? `KEY SIGS · LEVEL ${r.ladder.lv + 1}` : (r.deg ? 'DEGREES · ' : '') + MN(r.mode); tag.classList.toggle('chaos', r.mode === 'chaos'); tag.classList.toggle('nova', r.mode === 'nova');
   $('#hudQ').textContent = r.ladder ? `${Math.min(r.total + 1, r.ladder.qs.length)}/${r.ladder.qs.length}` : isTimed(r.mode) ? `${r.total+1}/${CHAOS_LEN}` : `${r.qInKey+1}/${QPK()}`;
   $('#hudScore').textContent = String(r.score).padStart(6, '0');
   $('#hudStreak').textContent = 'x' + r.streak;
@@ -3137,7 +3146,7 @@ function applySettings(o){
   if(CLEFS[o.clef]) t.clef = o.clef;
   if(typeof o.ks === 'boolean') t.ks = o.ks;
   if(Number.isInteger(o.ksLevel) && o.ksLevel >= 1 && o.ksLevel <= 9){ t.ks = true; t.ksLevel = o.ksLevel; }
-  if(Number.isInteger(o.map) && o.map >= 1 && o.map <= MAP_WORLDS.length){   // Map levels assignment: world 1-5, levels mapFrom-mapTo (1-based)
+  if(Number.isInteger(o.map) && o.map >= 1 && o.map <= MAP_WORLDS.length){   // Map levels assignment: storage world 1-7 (MAP_ORDER sets the order shown), levels mapFrom-mapTo (1-based)
     const w = o.map - 1, n = MAP_WORLDS[w].keys.length, a = Math.min(n, Math.max(1, Number.isInteger(o.mapFrom) ? o.mapFrom : 1));
     t.map = {w, a: a - 1, b: Math.min(n, Math.max(a, Number.isInteger(o.mapTo) && o.mapTo >= 1 ? o.mapTo : n)) - 1};
   }
@@ -3170,7 +3179,7 @@ function applySettingsFromUrl(){
   const q = new URLSearchParams(location.search), s = q.get('settings'); if(s == null) return;
   q.delete('settings'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   try{ const o = decodeSettings(s); teacherSettings = o && applySettings(o); } catch(e){ console.warn('settings link:', e); }
-  if(teacherSettings && teacherSettings.map){ const A = teacherSettings.map; focusToast(`🎯 Your teacher picked <b>World ${A.w + 1}: ${esc(MAP_WORLDS[A.w].n)}</b>, levels ${A.a + 1} to ${A.b + 1}. Tap a glowing level!`); }
+  if(teacherSettings && teacherSettings.map){ const A = teacherSettings.map; focusToast(`🎯 Your teacher picked <b>World ${wNum(A.w)}: ${esc(MAP_WORLDS[A.w].n)}</b>, levels ${A.a + 1} to ${A.b + 1}. Tap a glowing level!`); }
   else if(teacherSettings && !q.get('focus')) focusToast('🎯 Your teacher\'s settings are ready. Press <b>START</b>!');
 }
 function showWelcome(keep){
@@ -4677,7 +4686,18 @@ function ladderEnd(){
    other Scale Quest stars); guests only while the page is open. FREE PLAY = the old setup (scales, CHAOS, key signatures). */
 function mapKey(){ const p = getProfile(); return p ? 'map:' + studentKey(p) : ''; }
 var MAP_GUEST = MAP_GUEST || {s: {}, coins: 0};   // var: renderMap can run (from syncQuick) before this line
-function mapData(){ if(!mapKey()) return MAP_GUEST || (MAP_GUEST = {s: {}, coins: 0}); const d = store.get(mapKey(), null); return d && typeof d === 'object' && d.s ? d : {s: {}, coins: 0}; }
+function mapData(){ if(!mapKey()) return MAP_GUEST || (MAP_GUEST = {s: {}, coins: 0}); const d = store.get(mapKey(), null); return d && typeof d === 'object' && d.s ? mapMigrate(d) : {s: {}, coins: 0}; }
+// 2026-12-01: World 3 was 9 mixed minor levels; its stars move to the same scales in the Natural / Harmonic / Melodic worlds
+function mapMigrate(d){
+  if(d.v >= 2) return d;
+  const OLD = ['A:nat', 'E:nat', 'D:nat', 'G:nat', 'A:harm', 'E:harm', 'D:harm', 'A:mel', 'E:mel'], moved = {};
+  Object.keys(d.s).forEach(k => { const [w, i] = k.split(':'); if(w === '2' && i !== 'boss') moved[k] = d.s[k]; });
+  Object.keys(moved).forEach(k => delete d.s[k]);
+  Object.entries(moved).forEach(([k, st]) => { const id = OLD[+k.split(':')[1]]; if(!id) return;
+    const w = MAP_WORLDS.findIndex(W => W.keys.includes(id)), i = w >= 0 ? MAP_WORLDS[w].keys.indexOf(id) : -1;
+    if(i >= 0) d.s[`${w}:${i}`] = Math.max(d.s[`${w}:${i}`] || 0, st); });
+  d.v = 2; mapSave(d); return d;
+}
 function mapSave(d){ if(mapKey()) store.set(mapKey(), d); }
 function mapOn(){ return MAP_ENABLED && S.view === 'map' && !(window.MTGTest && MTGTest.active); }
 function worldOpen(w){ return true; }   // every world is open from the start (David: a kid may want just the flat keys); levels in a world go in order
@@ -4712,7 +4732,7 @@ function nodeLabel(w, k){
 function levelName(w, i){ const W = MAP_WORLDS[w]; return W.ladder ? `Key signatures, level ${i + 1}` : scaleName(W.keys[i]); }
 function mapCurrent(){
   const d = mapData();
-  for(let w = 0; w < MAP_WORLDS.length; w++){ if(!worldOpen(w)) return null; const i = MAP_WORLDS[w].keys.findIndex((_, j) => starOf(w, j) < 1); if(i >= 0) return {w, i}; if(!d.s[`${w}:boss`]) return {w, boss: true}; }
+  for(const w of MAP_ORDER){ if(!worldOpen(w)) return null; const i = MAP_WORLDS[w].keys.findIndex((_, j) => starOf(w, j) < 1); if(i >= 0) return {w, i}; if(!d.s[`${w}:boss`]) return {w, boss: true}; }
   return null;
 }
 function renderMap(){
@@ -4728,7 +4748,7 @@ function renderMap(){
     <button type="button" class="mp-chaos" id="mpChaos"><span class="ic" aria-hidden="true">⚡</span><span><b>${MN('chaos')}</b><small>${CHAOS_LEN} timed questions · post a high score${tier ? ` · you: ${tier[1]} ${tier[2]}` : ' · earn your tier'}</small></span></button></div>`;
   if(S.mapAsg){   // Map levels assignment banner (2026-11-20)
     const A = S.mapAsg, n = A.b - A.a + 1; let got = 0; for(let i = A.a; i <= A.b; i++) if(starOf(A.w, i) >= 1) got++;
-    h += `<div class="mp-asg"><span aria-hidden="true">🎯</span><span><b>From your teacher:</b> World ${A.w + 1} · ${esc(MAP_WORLDS[A.w].n)}, levels ${A.a + 1} to ${A.b + 1} <b class="mp-asgn">${got} of ${n} cleared</b></span>${S.mapW !== A.w && S.mapW != null ? `<button type="button" class="mp-chip" data-wgo="${A.w}">Go there ▶</button>` : ''}</div>`;
+    h += `<div class="mp-asg"><span aria-hidden="true">🎯</span><span><b>From your teacher:</b> World ${wNum(A.w)} · ${esc(MAP_WORLDS[A.w].n)}, levels ${A.a + 1} to ${A.b + 1} <b class="mp-asgn">${got} of ${n} cleared</b></span>${S.mapW !== A.w && S.mapW != null ? `<button type="button" class="mp-chip" data-wgo="${A.w}">Go there ▶</button>` : ''}</div>`;
   }
   // 2026-11-16: one world at a time (◀ ▶ arrows and dots), levels in a snake of rows, so the map fits one screen (no scrolling)
   if(S.mapW == null || S.mapW < 0 || S.mapW >= MAP_WORLDS.length) S.mapW = cur ? cur.w : 0;
@@ -4738,8 +4758,8 @@ function renderMap(){
     const pts = Array.from({length: n}, (_, i) => { const r = Math.floor(i / cols), c = i % cols; return {x: Math.round(((r % 2 ? cols - 1 - c : c) + .5) / cols * 1000) / 10, y: 40 + r * rowH}; });
     const trail = pts.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ');
     const got = W.keys.reduce((a, _, i) => a + starOf(w, i), 0);
-    const dots = MAP_WORLDS.map((X, j) => `<button type="button" class="mp-dot${j === w ? ' on' : ''}" data-wgo="${j}" style="--c:${X.col}" aria-label="World ${j + 1}: ${esc(X.n)}"></button>`).join('');
-    h += `<section class="mp-world${open ? '' : ' lock'}" style="background:${W.bg}"><h3><button type="button" class="mp-arr" data-wv="-1" aria-label="Previous world"${w ? '' : ' disabled'}>◀</button><span class="mp-wn"><span style="color:${W.col}">●</span> World ${w + 1} · ${W.n}</span><small>${open ? `${got} / ${W.keys.length * 3} ⭐` : `🔒 Beat ${esc(MAP_WORLDS[w - 1].boss)} to open`}</small><button type="button" class="mp-arr" data-wv="1" aria-label="Next world"${w < MAP_WORLDS.length - 1 ? '' : ' disabled'}>▶</button></h3>
+    const dots = MAP_ORDER.map(j => { const X = MAP_WORLDS[j]; return `<button type="button" class="mp-dot${j === w ? ' on' : ''}" data-wgo="${j}" style="--c:${X.col}" aria-label="World ${wNum(j)}: ${esc(X.n)}"></button>`; }).join('');
+    h += `<section class="mp-world${open ? '' : ' lock'}" style="background:${W.bg}"><h3><button type="button" class="mp-arr" data-wv="-1" aria-label="Previous world"${wPrev(w) != null ? '' : ' disabled'}>◀</button><span class="mp-wn"><span style="color:${W.col}">●</span> World ${wNum(w)} · ${W.n}</span><small>${open ? `${got} / ${W.keys.length * 3} ⭐` : `🔒 Beat ${esc(MAP_WORLDS[w - 1].boss)} to open`}</small><button type="button" class="mp-arr" data-wv="1" aria-label="Next world"${wNext(w) != null ? '' : ' disabled'}>▶</button></h3>
       <div class="mp-dots">${dots}${w === 0 ? `<button type="button" class="mp-lesson${d.lesson ? ' done' : ''}" id="mpLesson"><span aria-hidden="true">📖</span><b>${d.lesson ? (narrow ? 'Lesson ✓' : 'How scales work ✓') : narrow ? 'New? Lesson' : 'New? Start here: how scales work'}</b>${d.lesson ? '' : '<span class="go">GO</span>'}</button>` : ''}</div>
       <div class="mp-path" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${trail}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
     W.keys.forEach((k, i) => {
@@ -4762,7 +4782,7 @@ $('#sqTabs').addEventListener('click', e => {
 $('#sqMap').addEventListener('click', e => {
   if(S.run || S.overlay) return;
   const wv = e.target.closest('[data-wv],[data-wgo]');
-  if(wv){ SFX.click(); S.mapW = wv.dataset.wgo != null ? +wv.dataset.wgo : Math.max(0, Math.min(MAP_WORLDS.length - 1, S.mapW + +wv.dataset.wv)); return renderMap(); }
+  if(wv){ SFX.click(); S.mapW = wv.dataset.wgo != null ? +wv.dataset.wgo : ((+wv.dataset.wv > 0 ? wNext(S.mapW) : wPrev(S.mapW)) ?? S.mapW); return renderMap(); }
   if(e.target.closest('#mpTier')){ SFX.click(); return showTiers(); }
   if(e.target.closest('#mpLesson')){ SFX.click(); audio(); return startLesson(); }
   if(e.target.closest('#mpChaos')){ SFX.click(); return goChaos(); }
@@ -4773,8 +4793,8 @@ $('#sqMap').addEventListener('click', e => {
   }
   const b = e.target.closest('.mp-node[data-w]'); if(!b) return;
   const w = +b.dataset.w, i = +b.dataset.i;
-  if(b.dataset.boss){ if(!bossOpen(w)) return focusToast(`🔒 Get a star on every World ${w + 1} level to face <b>${esc(MAP_WORLDS[w].boss)}</b>.`); SFX.click(); audio(); return startDuel(w); }
-  if(!levelOpen(w, i)) return focusToast(worldOpen(w) ? '🔒 Get a star on the level before it first.' : `🔒 Beat <b>${esc(MAP_WORLDS[w - 1].boss)}</b> to open World ${w + 1}.`);
+  if(b.dataset.boss){ if(!bossOpen(w)) return focusToast(`🔒 Get a star on every World ${wNum(w)} level to face <b>${esc(MAP_WORLDS[w].boss)}</b>.`); SFX.click(); audio(); return startDuel(w); }
+  if(!levelOpen(w, i)) return focusToast(worldOpen(w) ? '🔒 Get a star on the level before it first.' : `🔒 Beat <b>${esc(MAP_WORLDS[wPrev(w)].boss)}</b> to open World ${wNum(w)}.`);
   SFX.click(); S.mapPick = {w, i};
   if(!store.get('howto', false)) return howTo(true);
   audio(); S.mapPick = null; startLevel(w, i);   // (World 4 levels start the key signature ladder)
@@ -4790,7 +4810,7 @@ function levelEnd(){
   const L = r.level, s = Object.values(r.stats).reduce((a, x) => [a[0] + x.right, a[1] + x.total], [0, 0]);
   const got = s[0], N = L.n, P = levelPass(L.i), acc = s[1] ? Math.round(100 * got / s[1]) : 0;
   const stars = Math.min(r.hints ? 2 : 3, got >= N ? 3 : got >= N - 1 ? 2 : got >= P ? 1 : 0);   // any hint: 2 stars at most
-  const nextWasOpen = L.w + 1 < MAP_WORLDS.length && worldOpen(L.w + 1);
+  const nextWasOpen = wNext(L.w) != null && worldOpen(wNext(L.w));
   const d = mapData(), key = `${L.w}:${L.i}`, bonus = stars * 10;
   d.coins = (+d.coins || 0) + L.coins + bonus; if(stars > (d.s[key] || 0)) d.s[key] = stars; mapSave(d);
   if(s[1]) MTG_HIST.run('scale', {score: 0, level: L.i + 1, acc});
@@ -4800,7 +4820,7 @@ function levelEnd(){
   const newWorld = false, bossNow = stars && nextI == null && bossOpen(L.w) && !d.s[`${L.w}:boss`];
   const title = !stars ? 'SO CLOSE!' : bossNow ? 'BOSS UNLOCKED!' : 'LEVEL CLEARED!';
   const line = !stars ? `Get ${P} of ${N} to open the next level.` : stars < 3 ? (r.hints && got >= N - 1 ? `You used ${r.hints === 1 ? 'a hint' : r.hints + ' hints'}: play again with no hints for three stars.` : `Get ${N} of ${N} for three stars.`) : 'Perfect!';
-  const next = stars && nextI != null && levelOpen(L.w, nextI) ? {w: L.w, i: nextI} : newWorld ? {w: L.w + 1, i: 0} : null;
+  const next = stars && nextI != null && levelOpen(L.w, nextI) ? {w: L.w, i: nextI} : newWorld ? {w: wNext(L.w), i: 0} : null;
   const p = openOverlay(`
     <h2 class="otitle">${title}</h2>
     <p class="osub" style="font-size:44px;color:var(--yel);letter-spacing:5px;font-family:system-ui,sans-serif">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>
@@ -4853,14 +4873,14 @@ function duelEnd(){
   const s = Object.values(r.stats).reduce((a, x) => [a[0] + x.right, a[1] + x.total], [0, 0]), acc = s[1] ? Math.round(100 * s[0] / s[1]) : 0;
   const d = mapData(), prize = win ? 150 : 0, firstWin = win && !d.s[`${D.w}:boss`];
   d.coins = (+d.coins || 0) + D.coins + prize; if(win) d.s[`${D.w}:boss`] = 1; mapSave(d);
-  if(s[1]) MTG_HIST.run('scale', {score: r.score, level: D.w + 1, acc});
+  if(s[1]) MTG_HIST.run('scale', {score: r.score, level: wNum(D.w), acc});
   win ? SFX.win() : SFX.over();
-  const nextW = D.w + 1 < MAP_WORLDS.length ? D.w + 1 : null;
+  const nextW = wNext(D.w);
   const p = openOverlay(`
     <div class="duelface" style="background:${W.col}">${win ? '😵' : W.face}</div>
     <h2 class="otitle">${win ? `YOU BEAT ${esc(W.boss.toUpperCase())}!` : `${esc(W.boss.toUpperCase())} WINS THIS TIME`}</h2>
-    <p class="osub">${win ? `<b>🪙 +${D.coins + prize}</b> coins${firstWin ? (nextW != null ? ` · Next up: <b>World ${nextW + 1}: ${esc(MAP_WORLDS[nextW].n)}</b>` : ' · You beat every boss on the map!') : ''}` : `No penalty.${D.coins ? ` <b>🪙 +${D.coins}</b> coins for your hits.` : ''} Practice a level, then try again!`}</p>
-    <div class="obtns">${win && firstWin && nextW != null ? `<button class="btn obtn" id="dNext" type="button" data-focus>WORLD ${nextW + 1} ▶</button>` : !win ? `<button class="btn obtn" id="dAgain" type="button" data-focus>REMATCH ⚡</button>` : ''}<button class="btn obtn alt" id="menuBtn" type="button"${win && !(firstWin && nextW != null) ? ' data-focus' : ''}>MAP</button></div>`, win ? '' : 'mag');
+    <p class="osub">${win ? `<b>🪙 +${D.coins + prize}</b> coins${firstWin ? (nextW != null ? ` · Next up: <b>World ${wNum(nextW)}: ${esc(MAP_WORLDS[nextW].n)}</b>` : ' · You beat every boss on the map!') : ''}` : `No penalty.${D.coins ? ` <b>🪙 +${D.coins}</b> coins for your hits.` : ''} Practice a level, then try again!`}</p>
+    <div class="obtns">${win && firstWin && nextW != null ? `<button class="btn obtn" id="dNext" type="button" data-focus>WORLD ${wNum(nextW)} ▶</button>` : !win ? `<button class="btn obtn" id="dAgain" type="button" data-focus>REMATCH ⚡</button>` : ''}<button class="btn obtn alt" id="menuBtn" type="button"${win && !(firstWin && nextW != null) ? ' data-focus' : ''}>MAP</button></div>`, win ? '' : 'mag');
   const nx = p.querySelector('#dNext'); if(nx) nx.onclick = () => startLevel(nextW, 0);
   const ag = p.querySelector('#dAgain'); if(ag) ag.onclick = () => startDuel(D.w);
   p.querySelector('#menuBtn').onclick = toMenu;
