@@ -1739,17 +1739,19 @@ const MINOR_ORDER = ['A','E','B','F#','C#','G#','D#','A#','D','G','C','F','Bb','
 // start screen (no MAP tab, no tiers on boards). ?map=1 turns it on in this browser for trying it out; ?map=0 turns it off.
 const MAP_ENABLED = (() => { try{ const v = new URLSearchParams(location.search).get('map'); if(v === '1' || v === '0') localStorage.setItem('scalequest.mapTry', v); return localStorage.getItem('scalequest.mapTry') !== '0'; }catch(e){ return true; } })();   // 2026-11-16: map is on for everyone (?map=0 turns it off in one browser)
 // MAP worlds (2026-11-15 redesign; the map code is with the key signature ladder code further down)
+// Minor world levels build up one accidental at a time, sharp then flat (David 2026-12-01): 0, 1♯, 1♭, 2♯, 2♭ … 7♯, 7♭
+const MAP_MINOR = ['A', 'E', 'D', 'B', 'G', 'F#', 'C', 'C#', 'F', 'G#', 'Bb', 'D#', 'Eb', 'A#', 'Ab'];
 const MAP_WORLDS = [
   {n: 'Sharp Keys', col: '#ff7a45', bg: 'linear-gradient(160deg,#5a2412,#24163f)', keys: ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'], boss: 'Metronome Max', face: '🤖', f: 1.3, taunt: 'Tick, tock. Think you know your sharp keys? Beat my clock!'},
   {n: 'Flat Keys', col: '#4c8dff', bg: 'linear-gradient(160deg,#123070,#1a1440)', keys: ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'], boss: 'DJ Flat-Top', face: '😎', f: 1.1, taunt: 'Flats are my whole vibe. You can\'t keep up with this mix!'},
   // Minor worlds (David 2026-12-01): every natural minor, then every harmonic, then every melodic, one form per world, never mixed
-  {n: 'Natural Minor', col: '#b05cff', bg: 'linear-gradient(160deg,#3a1460,#1a1440)', keys: MINOR_ORDER.map(t => t + ':nat'), boss: 'Minor Mona', face: '🦉', f: 1.1, taunt: 'Fifteen natural minors and I know every one. Do you?'},
+  {n: 'Natural Minor', col: '#b05cff', bg: 'linear-gradient(160deg,#3a1460,#1a1440)', keys: MAP_MINOR.map(t => t + ':nat'), boss: 'Minor Mona', face: '🦉', f: 1.1, taunt: 'Fifteen natural minors and I know every one. Do you?'},
   // World 4 = the key signature ladder's 9 levels (their stars are the ladder's stars); its duel asks "name the key signature"
   {n: 'Key Signatures', col: '#19c3a6', bg: 'linear-gradient(160deg,#0d4440,#151a40)', keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], ladder: true, duelKeys: ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'], boss: 'The Signature', face: '🎩', f: 1.0, taunt: 'Sharps, flats, I read them all in a blink. Name them faster than me!'},
   {n: 'Modes', col: '#ff4fa3', bg: 'linear-gradient(160deg,#55143f,#1a1440)', keys: ['D:dor', 'E:phr', 'F:lyd', 'G:mix', 'A:aeo', 'B:loc', 'C:dor', 'C:mix'], boss: 'Mode Master', face: '👑', f: 0.95, taunt: 'Seven modes, one master. Show me what you\'ve got!'},
   // added at the end so saved stars and teacher links keep their world numbers; MAP_ORDER shows them after Natural Minor
-  {n: 'Harmonic Minor', col: '#8a5cff', bg: 'linear-gradient(160deg,#2e1666,#1a1440)', keys: MINOR_ORDER.map(t => t + ':harm'), boss: 'Harmonic Hex', face: '🧙', f: 1.05, taunt: 'Raise that 7th or face my spell. Every harmonic minor, no slips!'},
-  {n: 'Melodic Minor', col: '#d65cff', bg: 'linear-gradient(160deg,#4a1460,#1a1440)', keys: MINOR_ORDER.map(t => t + ':mel'), boss: 'Melody Siren', face: '🧜', f: 1.0, taunt: 'Up with a raised 6th and 7th, down as natural. Can you follow my song?'},
+  {n: 'Harmonic Minor', col: '#8a5cff', bg: 'linear-gradient(160deg,#2e1666,#1a1440)', keys: MAP_MINOR.map(t => t + ':harm'), boss: 'Harmonic Hex', face: '🧙', f: 1.05, taunt: 'Raise that 7th or face my spell. Every harmonic minor, no slips!'},
+  {n: 'Melodic Minor', col: '#d65cff', bg: 'linear-gradient(160deg,#4a1460,#1a1440)', keys: MAP_MINOR.map(t => t + ':mel'), boss: 'Melody Siren', face: '🧜', f: 1.0, taunt: 'Up with a raised 6th and 7th, down as natural. Can you follow my song?'},
 ];
 // The order worlds appear on the map (storage numbers stay fixed): Sharp, Flat, Natural, Harmonic, Melodic, Key Signatures, Modes
 const MAP_ORDER = [0, 1, 2, 5, 6, 3, 4];
@@ -4689,14 +4691,20 @@ var MAP_GUEST = MAP_GUEST || {s: {}, coins: 0};   // var: renderMap can run (fro
 function mapData(){ if(!mapKey()) return MAP_GUEST || (MAP_GUEST = {s: {}, coins: 0}); const d = store.get(mapKey(), null); return d && typeof d === 'object' && d.s ? mapMigrate(d) : {s: {}, coins: 0}; }
 // 2026-12-01: World 3 was 9 mixed minor levels; its stars move to the same scales in the Natural / Harmonic / Melodic worlds
 function mapMigrate(d){
-  if(d.v >= 2) return d;
+  if(d.v >= 3) return d;
+  if(d.v === 2){   // 2026-12-01 v2 minor worlds were in MINOR_ORDER (all sharps, then flats): move each star to its scale's new level
+    [2, 5, 6].forEach(w => { const old = {};
+      Object.keys(d.s).forEach(k => { const [a, i] = k.split(':'); if(+a === w && i !== 'boss'){ old[+i] = d.s[k]; delete d.s[k]; } });
+      Object.entries(old).forEach(([i, st]) => { const j = MAP_MINOR.indexOf(MINOR_ORDER[+i]); if(j >= 0) d.s[`${w}:${j}`] = st; }); });
+    d.v = 3; mapSave(d); return d;
+  }
   const OLD = ['A:nat', 'E:nat', 'D:nat', 'G:nat', 'A:harm', 'E:harm', 'D:harm', 'A:mel', 'E:mel'], moved = {};
   Object.keys(d.s).forEach(k => { const [w, i] = k.split(':'); if(w === '2' && i !== 'boss') moved[k] = d.s[k]; });
   Object.keys(moved).forEach(k => delete d.s[k]);
   Object.entries(moved).forEach(([k, st]) => { const id = OLD[+k.split(':')[1]]; if(!id) return;
     const w = MAP_WORLDS.findIndex(W => W.keys.includes(id)), i = w >= 0 ? MAP_WORLDS[w].keys.indexOf(id) : -1;
     if(i >= 0) d.s[`${w}:${i}`] = Math.max(d.s[`${w}:${i}`] || 0, st); });
-  d.v = 2; mapSave(d); return d;
+  d.v = 3; mapSave(d); return d;
 }
 function mapSave(d){ if(mapKey()) store.set(mapKey(), d); }
 function mapOn(){ return MAP_ENABLED && S.view === 'map' && !(window.MTGTest && MTGTest.active); }
