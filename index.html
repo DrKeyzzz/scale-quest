@@ -609,6 +609,7 @@ button{font:inherit;color:inherit}
 #staffSvg .hn{font:800 14px var(--px);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:4px}
 #staffSvg .hn.ln{fill:#0284c7}#staffSvg .hn.sp{fill:#c026d3}
 .hcmp{color:var(--yel);font-size:18px;letter-spacing:0;white-space:nowrap}
+.kschips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}.kschips span{border:2px solid var(--line);border-radius:7px;padding:2px 8px;font-weight:700}.kschips b{color:var(--yel);margin-right:4px}.kschips .hit{background:var(--yel);border-color:var(--yel);color:#1a1440}.kschips .hit b{color:#1a1440}
 .kslsp{margin:8px 0 0;font:700 15px var(--px)}.kslsp b{display:block;white-space:nowrap}.kslsp .ln{color:#38bdf8}.kslsp .sp{color:#e879f9}
 .hl-ln{color:#38bdf8}.hl-sp{color:#e879f9}
 .pk.white.guide:not(.sel):not(.ok):not(.bad) rect{fill:#fff4c7}.pk.black.guide:not(.sel):not(.ok):not(.bad) rect{fill:#6b5500}
@@ -4444,7 +4445,7 @@ function ksRenderText(q, tag){
   } else if(q.type === 'ksname'){
     tag.textContent = 'KEY SIGNATURE · NAME IT';
     $('#qText').innerHTML = `What <em>${q.minor ? 'MINOR' : 'MAJOR'}</em> key has this key signature?`;
-    $('#qHelp').textContent = r.ks || r.mode === 'practice' ? (isFlatKey(q.key) ? 'Tip: the second-to-last flat names the major key.' : sigCount(q.key) ? 'Tip: go up a half step from the last sharp for the major key.' : 'No sharps or flats at all.') + (q.minor ? ' The minor key is 3 half steps below it.' : '') : 'Pick the key, then SUBMIT.';
+    $('#qHelp').textContent = r.ks || r.mode === 'practice' ? (isFlatKey(q.key) ? 'Tip: the second-to-last flat names the major key.' : sigCount(q.key) ? 'Tip: go up a half step from the last sharp for the major key.' : q.minor ? 'No sharps or flats = C major.' : 'No sharps or flats at all.') + (q.minor ? ' Then count up that major scale to the 6th note: that\'s the minor key.' : '') : 'Pick the key, then SUBMIT.';
   } else if(q.type === 'kscount'){
     tag.textContent = 'KEY SIGNATURE · COUNT IT';
     $('#qText').innerHTML = `How many sharps or flats are in <b>${q.name}</b>?`;
@@ -4627,10 +4628,11 @@ function ksHintPlan(q){
   } else if(n === 1){ mark = 0; steps.push('One flat (B♭) always means <b>F major</b>. Just remember this one!'); marks.push({i: iM, label: 'F'}); }
   else { mark = n - 2; steps.push(`Find the <b>second-to-last flat</b> (circled on the staff): <b>${names[n - 2]}</b>.`, `That flat's name <b>is</b> the key: <b>${M} major</b>.`); marks.push({i: iM, label: M}); }
   if(q.minor){
-    const path = [iM, iM - 1, iM - 2, iM - 3];
-    steps.push(`For the <b>minor</b> key, go <b>down 3 half steps</b> from ${M}: <b>${mi} minor</b>.`);
-    marks.length = 0; arcs.length = 0; marks.push({i: iM, label: M, cls: 'from'}, {i: iM - 3, label: mi + 'm'});
-    for(let k = 1; k < 4; k++) arcs.push([path[k - 1], path[k], 'H']);
+    // 2026-12-04 (David: 'go down 3 half steps' confused kids, and the circled B♭ looked like the answer): count up the major scale to its 6th note
+    const sc = (SCALES[q.maj] || []).slice(0, 6).map(fmt);
+    const chips = `<span class="kschips">${sc.map((x, i) => `<span${i === 5 ? ' class="hit"' : ''}><b>${i + 1}</b>${x}</span>`).join('')}</span>`;
+    steps.push(`This asks for <b>MINOR</b>, so don't stop at ${M}! Count up the <b>${M} major</b> scale to the <b>6th note</b>:${chips}`, `The 6th note is <b>${sc[5] || mi}</b>, so the answer is <b>${mi} minor</b>.`);
+    marks.length = 0; arcs.length = 0;   // no piano for minor: the counting row says it
   }
   return {steps, marks, arcs, mark};
 }
@@ -4647,7 +4649,7 @@ function ksStaffMarks(q, on){
   let out = '';
   for(let i = 0; i < n; i++){
     const x = 96 + i * 16, y = yOf(P[i] + CLEFS[v.clef].sig) + v.dy;
-    if(i === mark) out += `<circle cx="${x}" cy="${y - (flat ? 4 : 0)}" r="15" class="kscirc"/><text class="ksn hit" x="${x + 20 + (n - 1 - i) * 16}" y="${y + 5}" text-anchor="start">← ${names[i]}</text>`;
+    if(i === mark) out += `<circle cx="${x}" cy="${y - (flat ? 4 : 0)}" r="15" class="kscirc"/><text class="ksn hit" x="${x + 20 + (n - 1 - i) * 16}" y="${y + 5}" text-anchor="start">← ${names[i]}${q.minor && flat && n > 1 ? ' major' : ''}</text>`;
   }
   g.innerHTML = out + staffNames([440]);   // 2026-11-16 (David): the line (E G B D F) and space (F A C E) names too, right of the key signature
 }
