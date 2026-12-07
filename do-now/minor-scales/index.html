@@ -49,6 +49,7 @@ body.done .card{gap:10px;padding:16px 18px}
 .btn.alt{background:var(--panel2);color:var(--ink);border:2px solid var(--line)}
 .fb{text-align:center;font-weight:700;min-height:24px;margin:0}
 .fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.why{margin:-6px 0 0;padding:10px 14px;border-radius:12px;background:var(--panel2);border-left:4px solid var(--yel);font-size:16px;line-height:1.45}.why b{color:var(--yel)}
 input{padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font:600 18px system-ui;width:100%}
 label{font-weight:700;color:var(--dim);font-size:14px;display:flex;flex-direction:column;gap:6px}
 .two{display:grid;grid-template-columns:2fr 1fr;gap:10px}
@@ -72,20 +73,20 @@ label{font-weight:700;color:var(--dim);font-size:14px;display:flex;flex-directio
 // 15 questions. kind 'spot' = a minor scale with exactly 2 wrong notes: tap them, then pick what each should be.
 const Q = [
   {kind:'spot', name:'A natural minor', shown:['A','B','C♯','D','E','F','G♯','A'], right:['A','B','C','D','E','F','G','A']},
-  {kind:'mc', q:'A <em>natural minor</em> scale is a major scale with which notes lowered?', opts:['♭2 and ♭5','♭3, ♭6 and ♭7','♭7 only','♭3 only'], a:1},
+  {kind:'mc', q:'A <em>natural minor</em> scale is a major scale with which notes lowered?', opts:['♭2 and ♭5','♭3, ♭6 and ♭7','♭7 only','♭3 only'], a:1, why:'Natural minor lowers the <b>3rd, 6th and 7th</b> of the major scale by a half step. C major is C D <b>E</b> F G <b>A B</b> C, so C minor is C D <b>E♭</b> F G <b>A♭ B♭</b> C.'},
   {kind:'spot', name:'E natural minor', shown:['E','F','G','A','B','C♯','D','E'], right:['E','F♯','G','A','B','C','D','E']},
-  {kind:'mc', q:'What is the <em>relative minor</em> of C major?', opts:['E minor','C minor','A minor','G minor'], a:2},
+  {kind:'mc', q:'What is the <em>relative minor</em> of C major?', opts:['E minor','C minor','A minor','G minor'], a:2, why:'The relative minor starts on the <b>6th note</b> of the major scale. Count up C major: C(1) D(2) E(3) F(4) G(5) <b>A(6)</b>. So it is <b>A minor</b>, and both keys have no sharps or flats.'},
   {kind:'spot', name:'D natural minor', shown:['D','E','F♯','G','A','B','C','D'], right:['D','E','F','G','A','B♭','C','D']},
-  {kind:'mc', q:'The relative minor starts on which note of the <em>major</em> scale?', opts:['The 3rd','The 5th','The 6th','The 7th'], a:2},
+  {kind:'mc', q:'The relative minor starts on which note of the <em>major</em> scale?', opts:['The 3rd','The 5th','The 6th','The 7th'], a:2, why:'Count up any major scale to the <b>6th note</b>: in C major, C D E F G <b>A</b>. A minor starts there and uses the same notes and key signature as C major.'},
   {kind:'spot', name:'G natural minor', shown:['G','A','B','C','D','E♭','F♯','G'], right:['G','A','B♭','C','D','E♭','F','G']},
-  {kind:'mc', q:'Which step pattern is <em>natural minor</em>?', opts:['W-W-H-W-W-W-H','W-H-W-W-H-W-W','W-H-W-W-W-W-H','H-W-W-W-H-W-W'], a:1},
+  {kind:'mc', q:'Which step pattern is <em>natural minor</em>?', opts:['W-W-H-W-W-W-H','W-H-W-W-H-W-W','W-H-W-W-W-W-H','H-W-W-W-H-W-W'], a:1, why:'Play A natural minor on the white keys: A-B <b>W</b>, B-C <b>H</b>, C-D <b>W</b>, D-E <b>W</b>, E-F <b>H</b>, F-G <b>W</b>, G-A <b>W</b>. That is <b>W-H-W-W-H-W-W</b>. (W-W-H-W-W-W-H is major.)'},
   {kind:'spot', name:'A harmonic minor', shown:['A','B','C','D','E','F♯','G','A'], right:['A','B','C','D','E','F','G♯','A']},
-  {kind:'mc', q:'What is the relative minor of <em>F major</em>?', opts:['D minor','A minor','F minor','B♭ minor'], a:0},
+  {kind:'mc', q:'What is the relative minor of <em>F major</em>?', opts:['D minor','A minor','F minor','B♭ minor'], a:0, why:'Count up F major to the <b>6th note</b>: F(1) G(2) A(3) B♭(4) C(5) <b>D(6)</b>. So the relative minor is <b>D minor</b>. Both keys have one flat, B♭.'},
   {kind:'spot', name:'C natural minor', shown:['C','D','E','F','G','A♭','B','C'], right:['C','D','E♭','F','G','A♭','B♭','C']},
-  {kind:'mc', q:'<em>Harmonic minor</em> is natural minor with which note raised?', opts:['The 3rd','The 6th','The 2nd','The 7th'], a:3},
-  {kind:'mc', q:'What is the relative <em>major</em> of E minor?', opts:['G major','E major','C major','B major'], a:0},
-  {kind:'mc', q:'Name this scale: <em>D E F G A B♭ C D</em>', opts:['D major','F major','D natural minor','D harmonic minor'], a:2},
-  {kind:'mc', q:'Which minor key has <em>3 flats</em> (B♭, E♭, A♭)?', opts:['G minor','C minor','F minor','E♭ minor'], a:1},
+  {kind:'mc', q:'<em>Harmonic minor</em> is natural minor with which note raised?', opts:['The 3rd','The 6th','The 2nd','The 7th'], a:3, why:'Harmonic minor raises the <b>7th</b> a half step so it leads right up to the tonic. A natural minor has G; A harmonic minor has <b>G♯</b>, a half step below A.'},
+  {kind:'mc', q:'What is the relative <em>major</em> of E minor?', opts:['G major','E major','C major','B major'], a:0, why:'A minor key is the <b>6th note</b> of its relative major. Which major scale has E as its 6th note? G major: G(1) A(2) B(3) C(4) D(5) <b>E(6)</b>. So it is <b>G major</b>, and both have one sharp, F♯. Shortcut: from the minor key go <b>up 3 half steps</b> (E → F → F♯ → G).'},
+  {kind:'mc', q:'Name this scale: <em>D E F G A B♭ C D</em>', opts:['D major','F major','D natural minor','D harmonic minor'], a:2, why:'It starts and ends on <b>D</b>, so D is home. Its one flat (B♭) is F major\'s key signature, and D is the <b>6th note</b> of F major, so this is <b>D natural minor</b>. (D major would have F♯ and C♯; D harmonic minor would have C♯.)'},
+  {kind:'mc', q:'Which minor key has <em>3 flats</em> (B♭, E♭, A♭)?', opts:['G minor','C minor','F minor','E♭ minor'], a:1, why:'3 flats: the second-to-last flat is <b>E♭</b>, so the major key is E♭ major. Count up E♭ major to the <b>6th note</b>: E♭(1) F(2) G(3) A♭(4) B♭(5) <b>C(6)</b>. So the minor key is <b>C minor</b>.'},
 ];
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -160,6 +161,7 @@ function check(){
     p = state.opt === q.a ? 1 : 0;
     document.querySelectorAll('.opt').forEach((b, k) => { b.classList.remove('on'); if(k === q.a) b.classList.add('good'); else if(k === state.opt) b.classList.add('bad'); });
     msg = p ? 'Correct!' : `Answer: ${q.opts[q.a]}`;
+    if(!p && q.why){ const w = document.createElement('p'); w.className = 'why'; w.innerHTML = '<b>Why?</b> ' + q.why; $('#fb').after(w); }
   }
   pts[i] = p;
   const f = $('#fb'); f.className = 'fb ' + (p === 1 ? 'ok' : 'no'); f.textContent = msg;
