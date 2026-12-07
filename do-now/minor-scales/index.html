@@ -92,6 +92,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 let i = -1, who = {name: '', cls: ''}, pts = [], state = null;
 
+// 2026-12-07: progress is kept on this Chromebook, so a refresh comes back to the same question (or the score screen)
+const SAVE = 'donow_minor_v1';
+function save(){ try { localStorage.setItem(SAVE, JSON.stringify({i, who, pts, sent: !!window.__sent, at: Date.now()})); } catch(e){} }
+function load(){ try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if(o && Date.now() - o.at < 12 * 3600e3) return o; } catch(e){} return null; }
 function variants(n){ const L = n[0]; return [L + '♭', L, L + '♯']; }
 function head(){ $('#count').textContent = i < 0 ? '' : i >= Q.length ? 'Done' : `${i + 1} / ${Q.length}`; $('#bar').style.width = (Math.max(0, i) / Q.length * 100) + '%'; }
 
@@ -103,7 +107,7 @@ function start(){
     <p class="help">Some show a minor scale with <b>2 wrong notes</b>: tap the wrong ones, then pick what they should be.</p>
     <div class="two"><label>First name<input id="nm" maxlength="20" autocomplete="off"></label><label>Last initial<input id="li" maxlength="1" autocomplete="off"></label></div>
     <div class="row"><button class="btn" id="go">START</button></div>`;
-  $('#go').onclick = () => { who.name = ($('#nm').value.trim() || 'Student') + ' ' + ($('#li').value.trim().toUpperCase()); i = 0; show(); };
+  $('#go').onclick = () => { who.name = ($('#nm').value.trim() || 'Student') + ' ' + ($('#li').value.trim().toUpperCase()); i = 0; pts = []; window.__sent = false; save(); show(); };
 }
 
 function show(){
@@ -163,11 +167,36 @@ function check(){
     msg = p ? 'Correct!' : `Answer: ${q.opts[q.a]}`;
     if(!p && q.why){ const w = document.createElement('p'); w.className = 'why'; w.innerHTML = '<b>Why?</b> ' + q.why; $('#fb').after(w); }
   }
-  pts[i] = p;
+  pts[i] = p; save();
   const f = $('#fb'); f.className = 'fb ' + (p === 1 ? 'ok' : 'no'); f.textContent = msg;
-  const c = $('#chk'); c.textContent = i === Q.length - 1 ? 'SEE MY SCORE' : 'NEXT ▶'; c.disabled = false; c.onclick = () => { i++; show(); };
+  const c = $('#chk'); c.textContent = i === Q.length - 1 ? 'SEE MY SCORE' : 'NEXT ▶'; c.disabled = false; c.onclick = () => { i++; save(); show(); };
 }
 
+// 2026-12-07 (David: "how am I supposed to grade them"): the score goes to the teacher as a Feedback note
+// (game_feedback, same rules and gate as the games' Feedback button): it lands in his dashboard Feedback tab and his email.
+const FB_CFG = { apiKey: 'AIzaSyDU9vbCWJ4yWuD8bAX984DmQF4dvo13BHs', authDomain: 'rhythm-trainer-fc313.firebaseapp.com', projectId: 'rhythm-trainer-fc313', appId: '1:956677028482:web:c3ec72a279e61b6f6c929b' };
+const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+function gateId(){
+  const k = 'mtgfb_gate_v1'; let g = '';
+  try { g = localStorage.getItem(k) || ''; } catch(e){}
+  if (/^[a-z0-9]{20}$/.test(g)) return g;
+  const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; g = '';
+  crypto.getRandomValues(new Uint8Array(20)).forEach(x => { g += a[x % 36]; });
+  try { localStorage.setItem(k, g); } catch(e){}
+  return g;
+}
+function turnIn(text){
+  return Promise.race([
+    Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js')]).then(([a, f]) => {
+      const app = a.getApps().find(x => x.name === 'mtg-feedback') || a.initializeApp(FB_CFG, 'mtg-feedback');
+      const db = f.getFirestore(app), gate = gateId(), w = f.writeBatch(db);
+      w.set(f.doc(f.collection(db, 'game_feedback')), { game: 'scale-quest', text: text.slice(0, 300), name: who.name.slice(0, 24), class_code: '', owner: '', created_at: f.serverTimestamp(), gate });
+      w.set(f.doc(db, 'fb_gate', gate), { at: f.serverTimestamp() });
+      return w.commit();
+    }),
+    new Promise((_, bad) => setTimeout(() => bad(new Error('timeout')), 12000))
+  ]);
+}
 function finish(){
   document.body.classList.add('done');
   const total = pts.reduce((a, b) => a + b, 0), pct = Math.round(total / Q.length * 100);
@@ -175,10 +204,18 @@ function finish(){
     <span class="tag">DONE</span>
     <p class="q">${esc(who.name)}, your score:</p>
     <p class="big">${Math.round(total * 4) / 4} / ${Q.length}</p>
-    <p class="help" style="text-align:center">${pct}% · Show this screen to your teacher.</p>
+    <p class="help" style="text-align:center">${pct}%</p>
     <div class="review">${Q.map((q, k) => `<div><span style="color:${pts[k] === 1 ? 'var(--ok)' : 'var(--bad)'}">${pts[k] === 1 ? '✓' : pts[k] > 0 ? '½' : '✗'}</span><span>${k + 1}. ${q.kind === 'spot' ? 'Spot the mistakes: ' + esc(q.name) : q.q.replace(/<[^>]+>/g, '')}</span></div>`).join('')}</div>
-    <div class="row"><button class="btn alt" id="again">TRY AGAIN</button></div>`;
-  $('#again').onclick = () => { document.body.classList.remove('done'); pts = []; i = 0; show(); };
+    <p class="fb" id="ti">Turning in your score…</p>
+    <div class="row"><button class="btn" id="tiBtn" hidden>TURN IN AGAIN</button><button class="btn alt" id="again">TRY AGAIN</button></div>`;
+  const missed = pts.map((p, k) => p === 1 ? '' : (k + 1) + (p > 0 ? '½' : '')).filter(Boolean);
+  const text = `DO NOW Minor Scales: ${Math.round(total * 4) / 4}/15 (${pct}%) · missed: ${missed.length ? missed.join(', ') : 'none'}`;
+  const go = () => { $('#ti').className = 'fb'; $('#ti').textContent = 'Turning in your score…'; $('#tiBtn').hidden = true;
+    turnIn(text).then(() => { window.__sent = true; save(); $('#ti').className = 'fb ok'; $('#ti').textContent = '✓ Turned in! Your teacher has your score.'; })
+      .catch(e => { $('#ti').className = 'fb no'; $('#ti').textContent = e && e.code === 'permission-denied' ? 'Wait one minute, then press TURN IN AGAIN.' : 'Could not turn in. Check the internet, then press TURN IN AGAIN.'; $('#tiBtn').hidden = false; }); };
+  $('#tiBtn').onclick = go;
+  if(window.__sent){ $('#ti').className = 'fb ok'; $('#ti').textContent = '✓ Turned in! Your teacher has your score.'; } else go();
+  $('#again').onclick = () => { document.body.classList.remove('done'); pts = []; i = 0; window.__sent = false; save(); show(); };
 }
 // Chromebook keyboard: 1-4 picks an answer, 1-8 taps a note in "spot the mistakes", Enter = START / CHECK / NEXT
 addEventListener('keydown', e => {
@@ -190,7 +227,7 @@ addEventListener('keydown', e => {
   }
   if(e.key === 'Enter'){ const b = $('#chk') || $('#go') || $('#again'); if(b && !b.disabled){ b.click(); e.preventDefault(); } }
 });
-start();
+{ const o = load(); if(o && o.i >= 0){ i = o.i; who = o.who || who; pts = o.pts || []; window.__sent = !!o.sent; show(); } else start(); }
 </script>
 </body>
 </html>
