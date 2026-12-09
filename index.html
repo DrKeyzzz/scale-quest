@@ -1429,6 +1429,99 @@ html[data-skin="medieval"] .kmap p{margin:6px 0 0;font-size:15px;color:var(--dim
 })();
 </script>
 <!-- MTG_SOUND end -->
+<!-- MTG_CLEF start: identical in every game. Master copy: Music Games/shared/mtg-clef.snippet.js (install with apply-clef.py) -->
+<script id="mtg-clef">
+/* MTG_CLEF start ("Student picks" clef, 2026-12-09; master: Music Games/shared/mtg-clef.snippet.js, install with apply-clef.py)
+   A teacher's assignment or test can set clef: 'pick'. The student then chooses from the clefs this game has.
+   Memory: localStorage mtg_clef_v1:<sid> = { any: clef (set by a game that has alto), <game>: clef } (guests: sessionStorage).
+   A game calls MTGClef.setup({ game, set: clef => ... }) once, MTGClef.practice() when an assignment link says clef 'pick',
+   and MTGClef.remember(clef) when the student changes the clef in the game's own options.
+   The test screen (mtg-test snippet, Scale Quest's own copy) uses MTGClef.row(), .bind(), .name(). */
+(function () {
+  const INFO = {
+    treble: { g: '𝄞', n: 'Treble', h: 'violin, flute, trumpet' },
+    alto: { g: '𝄡', n: 'Alto', h: 'viola' },
+    bass: { g: '𝄢', n: 'Bass', h: 'cello, bass, trombone' },
+    grand: { g: '𝄞𝄢', n: 'Grand staff', h: 'piano' },
+    mixed: { g: '𝄞𝄢', n: 'Mixed', h: 'treble and bass, shuffled' }
+  };
+  const GAME_CLEFS = { scale: ['treble', 'alto', 'bass', 'grand'], tidal: ['treble', 'alto', 'bass', 'grand'], rooftop: ['treble', 'bass'], earshot: ['treble', 'bass', 'mixed'] };
+  const C = { game: '', set: null };
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const profile = () => { try { if (sessionStorage.getItem('music_guest') === '1') return null; const p = JSON.parse(localStorage.getItem('rdt_profile_v1') || 'null'); return p && p.first && p.init ? p : null; } catch (e) { return null; } };
+  const store = () => { const p = profile(); return p ? [localStorage, 'mtg_clef_v1:' + (p.first + p.init).toLowerCase().replace(/[^a-z]/g, '')] : [sessionStorage, 'mtg_clef_v1:guest']; };
+  const mem = () => { try { const [s, k] = store(); const m = JSON.parse(s.getItem(k) || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } };
+  const clefs = () => GAME_CLEFS[C.game] || ['treble', 'bass'];
+  const ok = c => clefs().includes(c);
+  // the student's clef for this game, or '' when they still have to pick
+  function remembered() { const m = mem(); return ok(m[C.game]) ? m[C.game] : ok(m.any) ? m.any : ''; }
+  function remember(c) {
+    if (!ok(c)) return;
+    try { const [s, k] = store(), m = mem(); m[C.game] = c; if (clefs().includes('alto')) m.any = c; s.setItem(k, JSON.stringify(m)); } catch (e) {}
+  }
+  const name = c => (INFO[c] || { n: c }).n;
+
+  const CSS = `
+.mcl-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.mcl-b{width:104px;padding:10px 6px 8px;border-radius:14px;border:2px solid #d5dbe7;background:#fff;color:#1b2333;text-align:center;cursor:pointer;font:inherit;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.mcl-b .g{font:40px/1 'Noto Music','Bravura','Apple Symbols','Segoe UI Symbol',serif;height:44px;display:flex;align-items:center;justify-content:center}
+.mcl-b b{display:block;font-size:15px}.mcl-b small{display:block;font-size:11.5px;color:#6a7488;line-height:1.25;min-height:28px}
+.mcl-b[aria-pressed="true"]{border-color:#2f6fed;background:#eaf1ff;box-shadow:0 0 0 3px #2f6fed33}
+.mcl-b:focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
+.mcl-dark .mcl-b{width:84px;padding:6px 4px;border-radius:10px;background:#101a30;border-color:#33466e;color:#f2f5fb}
+.mcl-dark .mcl-b .g{font-size:30px;height:34px}.mcl-dark .mcl-b b{font:700 13px Arial,Helvetica,sans-serif}.mcl-dark .mcl-b small{display:none}
+.mcl-dark .mcl-b[aria-pressed="true"]{background:#ffcf4a;color:#161006;border-color:#ffcf4a;box-shadow:none}
+.mcl-dark .mcl-b:focus-visible{outline-color:#fff}
+#mcl-ov{position:fixed;inset:0;z-index:2147482000;background:#0b1424aa;display:flex;align-items:center;justify-content:center;padding:12px}
+#mcl-ov .card{background:#fff;color:#1b2333;border-radius:18px;padding:18px 14px 14px;width:min(360px,100%);text-align:center;box-shadow:0 12px 40px #0004;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+#mcl-ov h3{margin:0 0 2px;font-size:20px}#mcl-ov p{margin:0 0 12px;color:#5a6478;font-size:13.5px}
+#mcl-ov .mcl-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#mcl-ov .mcl-b{width:auto}
+#mcl-ov .ok{margin-top:12px;width:100%;padding:12px;border:0;border-radius:12px;background:#2f6fed;color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer}
+#mcl-ov .ok:disabled{opacity:.45;cursor:default}
+#mcl-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147482000;background:#1b2333;color:#fff;padding:9px 14px;border-radius:10px;font:14px system-ui,sans-serif;box-shadow:0 6px 20px #0003;max-width:calc(100% - 24px)}
+`;
+  function css() { if (!document.getElementById('mcl-css')) { const s = document.createElement('style'); s.id = 'mcl-css'; s.textContent = CSS; document.head.appendChild(s); } }
+  // the buttons for this game's clefs; sel = the picked one
+  function row(sel, dark) {
+    css();
+    return `<div class="mcl-row${dark ? ' mcl-dark' : ''}" role="group" aria-label="Your clef">${clefs().map(c => `<button type="button" class="mcl-b" data-clef="${c}" aria-pressed="${c === sel}"><span class="g" aria-hidden="true">${INFO[c].g}</span><b>${esc(INFO[c].n)}</b><small>${esc(INFO[c].h)}</small></button>`).join('')}</div>`;
+  }
+  // clicks inside el pick a clef: onPick(clef)
+  function bind(el, onPick) {
+    el.querySelectorAll('.mcl-b').forEach(b => b.addEventListener('click', () => {
+      el.querySelectorAll('.mcl-b').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      onPick(b.dataset.clef);
+    }));
+  }
+  function toast(msg) {
+    css(); let t = document.getElementById('mcl-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'mcl-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 4000);
+  }
+  // an assignment link said clef 'pick': use the remembered clef, or ask once
+  function practice() {
+    if (!C.set) return;
+    const r = remembered();
+    if (r) { C.set(r); setTimeout(() => toast('Clef: ' + name(r) + ' (change it in options)'), 600); return; }
+    css();
+    let pick = '';
+    const ov = document.createElement('div'); ov.id = 'mcl-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Pick your clef');
+    ov.innerHTML = `<div class="card"><h3>Which clef do you read?</h3><p>Your teacher lets you choose. You can change it later in options.</p>${row('')}<button type="button" class="ok" disabled>Let's go</button></div>`;
+    document.body.appendChild(ov);
+    const go = ov.querySelector('.ok');
+    bind(ov, c => { pick = c; go.disabled = false; go.focus(); });
+    go.onclick = () => { if (!pick) return; remember(pick); C.set(pick); ov.remove(); };
+    setTimeout(() => { const b = ov.querySelector('.mcl-b'); if (b) b.focus(); }, 30);
+  }
+  window.MTGClef = {
+    INFO, GAME_CLEFS,
+    setup(o) { C.game = o.game; C.set = o.set || null; },
+    clefs, remembered, remember, name, row, bind, practice, toast
+  };
+})();
+/* MTG_CLEF end */
+</script>
+<!-- MTG_CLEF end -->
 </head>
 <body>
 <div class="crt" aria-hidden="true"></div>
@@ -3158,7 +3251,8 @@ function applySettings(o){
     const w = o.map - 1, n = MAP_WORLDS[w].keys.length, a = Math.min(n, Math.max(1, Number.isInteger(o.mapFrom) ? o.mapFrom : 1));
     t.map = {w, a: a - 1, b: Math.min(n, Math.max(a, Number.isInteger(o.mapTo) && o.mapTo >= 1 ? o.mapTo : n)) - 1};
   }
-  if(!Object.keys(t).length) return null;
+  const clefPick = o.clef === 'pick' && !S.test && window.MTGClef;   // "Student picks" clef (2026-12-09): the student's own / remembered clef, or the pick card
+  if(!Object.keys(t).length){ if(clefPick) MTGClef.practice(); return null; }
   if(t.keys){   // like a ready-made set: show the first scale's family in the key grid
     S.selected = new Set(t.keys);
     const ty = typeOf(t.keys[0]); S.cat = ty === 'major' ? 'major' : MINOR_FORMS.includes(ty) ? 'minor' : 'modes';
@@ -3180,8 +3274,10 @@ function applySettings(o){
     syncQuick();
   }
   updateCarts(); renderAssignment();
+  if(clefPick) MTGClef.practice();
   return t;
 }
+if(window.MTGClef) MTGClef.setup({game: 'scale', set: c => setClef(c)});   // "Student picks" clef: picking (or the remembered clef) works like choosing it in More options
 let teacherSettings = null;
 function applySettingsFromUrl(){
   const q = new URLSearchParams(location.search), s = q.get('settings'); if(s == null) return;
@@ -4309,7 +4405,7 @@ function setClef(c, save = true){
   $('#clefSel').value = c; buildStaff(); syncQuick();
 }
 $('#clefSel').value = S.clef;
-$('#clefSel').addEventListener('change', e => setClef(e.target.value));
+$('#clefSel').addEventListener('change', e => { setClef(e.target.value); if(window.MTGClef) MTGClef.remember(e.target.value); });
 $('#teacherTopBtn').onclick = () => { if(!S.overlay) teacherLogin(); };
 $('#boardBtn').onclick = () => { if(!S.overlay) boardPanel(); };
 ['instr', 'instr-game'].forEach(id => { const el = document.getElementById(id); el.innerHTML = MTGSound.list().map(o => `<option value="${o.key}">${o.name}</option>`).join('');
@@ -5429,6 +5525,16 @@ const TS_CSS = `
 #tsplash .tick span{display:inline-block;padding-left:100%;animation:tsscroll 38s linear infinite}
 @keyframes tsscroll{to{transform:translateX(-100%)}}
 @media (prefers-reduced-motion:reduce){#tsplash .tick span{animation:none;padding-left:18px}#tsplash .lamp i{animation:none}}
+/* phones (2026-12-09): the test lobby fits with no scrolling, the "Student picks" clefs on one line */
+@media (max-width:560px){
+  #tsplash .main{padding:14px 14px;gap:9px}
+  #tsplash .bar,#tsplash .tick{padding:7px 12px;font-size:12px}
+  #tsplash h1{font-size:34px}#tsplash h2{font-size:16px}
+  #tsplash p{font-size:15px;line-height:1.35}
+  #tsplash .facts{gap:8px;margin:2px 0}#tsplash .fact{min-width:0;padding:7px 12px}#tsplash .fact b{font-size:20px!important;margin-top:2px}
+  #tsClef .mcl-row{flex-wrap:nowrap;gap:6px}#tsClef .mcl-b{width:auto;flex:1 1 0;padding:4px 2px}#tsClef .mcl-b .g{font-size:24px;height:28px}#tsClef .mcl-b b{font-size:11.5px}
+  #tsplash button.go{padding:13px 26px;font-size:16px}#tsplash button.alt{padding:10px 18px}
+}
 body.testmode .mtg-home,body.testmode .mtgfb-foot,body.testmode #teacherTopBtn,body.testmode #learnTopBtn,body.testmode #whoBtn,body.testmode #boardBtn{display:none!important}
 `;
 const TICKER = 'THIS IS A TEST • TAKE YOUR TIME • READ EACH QUESTION CAREFULLY • YOUR BEST SCORE COUNTS • DO NOT RELOAD OR LEAVE THIS PAGE • GOOD LUCK • ';
@@ -5455,8 +5561,12 @@ const tsTries = t => t.tries ? (t.tries === 1 ? 'One and done' : `${t.tries} tri
 const tsLeft = () => { const t = S.test.doc, u = S.test.result ? S.test.result.tries : 0; return t.tries ? Math.max(0, t.tries - u) : Infinity; };
 const tsMetric = (acc, final) => S.test.doc.grade === 'score' ? final : acc;
 const tsUnit = () => S.test.doc.grade === 'score' ? '' : '%';
+// "Student picks" clef (2026-12-09, mirrors shared/mtg-test.snippet.js): picked here before the first try, then locked
+const tsPick = () => !!(S.test && S.test.doc && S.test.doc.settings && S.test.doc.settings.clef === 'pick' && window.MTGClef);
+const tsLocked = () => (S.test && S.test.result && S.test.result.clef) || '';
 function tsLobby(note){
-  const T = S.test, t = T.doc, r = T.result, left = tsLeft(), p = getProfile();
+  const T = S.test, t = T.doc, r = T.result, left = tsLeft(), p = getProfile(), pc = tsPick(), lc = tsLocked();
+  if(pc && !lc && !MTGClef.clefs().includes(T.clef)) T.clef = MTGClef.remembered();
   const used = r ? r.tries : 0;
   const best = r && used ? `${r.best}${tsUnit()}` : '–';
   const block = left === 0;
@@ -5468,21 +5578,23 @@ function tsLobby(note){
     <div class="facts">
       <div class="fact"><small>Student</small><b style="font-size:22px">${esc(p ? displayName(p) : '')}</b></div>
       <div class="fact"><small>Tries</small><b style="font-size:22px">${esc(tsTries(t))}</b></div>
-      <div class="fact"><small>Clef</small><b style="font-size:22px">${esc(CL().name)}</b></div>
+      ${pc ? (lc ? `<div class="fact"><small>Clef</small><b style="font-size:22px">${esc(MTGClef.name(lc))} 🔒</b></div>` : '') : `<div class="fact"><small>Clef</small><b style="font-size:22px">${esc(CLEFS[(t.settings && t.settings.clef) || 'treble'] ? CLEFS[(t.settings && t.settings.clef) || 'treble'].name : CL().name)}</b></div>`}
       ${t.settings && t.settings.ksLevel >= 1 && KS_LADDER[t.settings.ksLevel - 1] ? `<div class="fact"><small>Key signatures</small><b style="font-size:22px">Level ${t.settings.ksLevel}: ${esc(KS_LADDER[t.settings.ksLevel - 1].t)}</b></div>` : ''}
       <div class="fact"><small>Tries used</small><b>${used}${t.tries ? ' / ' + t.tries : ''}</b></div>
       <div class="fact"><small>Your best</small><b>${esc(best)}</b></div>
     </div>
+    ${pc && !lc ? `<div id="tsClef"><small style="display:block;margin-bottom:6px;font:700 12px Arial,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#93a6c8">Your clef (locked once you begin)</small>${MTGClef.row(T.clef, true)}</div>` : ''}
     ${note ? `<p class="err" role="alert">${esc(note)}</p>` : ''}
     <p style="font-size:16px;color:#93a6c8">Reloading or leaving the page after you begin counts as a try.</p>
     ${block ? '<p class="err">You have used all your tries for this test.</p>' : ''}
     <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
-      <button class="go" type="button" id="tsGo" data-focus${block ? ' disabled' : ''}>${used ? 'Begin another try' : 'Begin the test'}</button>
+      <button class="go" type="button" id="tsGo" data-focus${block || (pc && !lc && !T.clef) ? ' disabled' : ''}>${used ? 'Begin another try' : 'Begin the test'}</button>
       <button class="alt" type="button" id="tsHome">Back to home</button>
     </div>`, {sound: !T.heard});
   T.heard = true;
   el.querySelector('#tsHome').onclick = () => { location.href = HUB_URL; };
   el.querySelector('#tsGo').onclick = tsBegin;
+  const ce = el.querySelector('#tsClef'); if(ce) MTGClef.bind(ce, c => { T.clef = c; const g = el.querySelector('#tsGo'); if(g && !block) g.disabled = false; });
 }
 function tsError(msg, home = true){
   tsShow(`<h2>Music Theory News Desk</h2><h1>Test unavailable</h1><p class="err" role="alert">${esc(msg)}</p>
@@ -5490,19 +5602,24 @@ function tsError(msg, home = true){
   $('#tsplash #tsHome').onclick = () => { location.href = HUB_URL; };
 }
 // A test's settings; tests made before the Clef setting are treble.
-function tsApply(t){ if(t.settings) applySettings({clef: 'treble', ...t.settings}); else setClef('treble', false); }
+function tsApply(t){
+  const pc = tsPick() ? (tsLocked() || S.test.clef) : '';   // "Student picks": the student's clef, never 'pick'
+  if(t.settings) applySettings({clef: 'treble', ...t.settings, ...(pc ? {clef: pc} : {})}); else setClef('treble', false);
+}
 const tsRef = ({fs, db}) => fs.doc(db, 'test_results', S.test.id + '_' + sidOf(getProfile()));
 async function tsBegin(){
   const T = S.test, t = T.doc, p = getProfile(); if(!p || tsLeft() === 0) return;
+  const clef = tsPick() ? (tsLocked() || T.clef) : ''; if(tsPick() && !clef) return;
   const btn = $('#tsGo'); if(btn){ btn.disabled = true; btn.textContent = 'Starting...'; }
   const used = T.result ? T.result.tries : 0;
   const next = {test: T.id, class_code: t.class_code, owner: t.owner, game: t.game, sid: sidOf(p), student: displayName(p), tries: used + 1,
-                best: T.result ? T.result.best : 0, best_acc: T.result ? T.result.best_acc : 0, best_score: T.result ? T.result.best_score : 0};
+                best: T.result ? T.result.best : 0, best_acc: T.result ? T.result.best_acc : 0, best_score: T.result ? T.result.best_score : 0, ...(clef ? {clef} : {})};
   try{
     await Cloud.run(({fs, db, ...f}) => fs.setDoc(tsRef({fs, db}), {...next, updated_at: fs.serverTimestamp()}));
     T.result = next;
   } catch(e){ return tsLobby("Couldn't start the test: " + (e.message || 'check your internet connection') + ' Try again.'); }
   tsHide();
+  if(clef) MTGClef.remember(clef);
   try{ tsApply(t); }catch(e){}
   S.testRun = true;
   const mode = S.mode === 'nova' ? 'practice' : S.mode;
