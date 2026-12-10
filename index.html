@@ -1858,6 +1858,9 @@ const TIERS = [[0, '🥉', 'Bronze'], [1000, '🥈', 'Silver'], [1800, '🥇', '
 const DAILY_KEYS = [...MAJOR_ORDER, ...MINOR_ORDER.map(t => t + ':nat')];   // the 15 majors and 15 natural minors
 const levelLen = i => i < 2 ? 7 : 10, levelPass = i => i < 2 ? 5 : 8;   // same lengths as the key signature ladder
 const QPK = () => S.run && S.run.level ? S.run.level.n : S.qpk;
+// Shuffle the keys: a teacher link with order:'shuffle' and 2+ scales asks questions on random scales; length = scales x questions per scale, at most 40
+const shuffleOn = r => S.order === 'shuffle' && r && r.mode === 'practice' && !r.level && !r.ladder && !r.deg && !r.ks && r.keys.length > 1;
+const shuffleLen = r => Math.min(40, Math.max(10, r.keys.length * QPK()));
 // KEY SIGNATURE LADDER levels (the ladder code is with the key signature questions further down)
 // Levels 1-2: 7 questions, pass 5 (David 2026-11-15: shorter to start); levels 3-9: 10 questions, pass 8. Stars: pass / one miss / all.
 const ladderLen = i => i < 2 ? 7 : 10, ladderPass = i => i < 2 ? 5 : 8;
@@ -2835,7 +2838,7 @@ function updateHUD(){
   $('#hudKey').textContent = q ? (hideKey ? 'KEY SIGNATURE' : ksQ(q) ? q.name.toUpperCase() : scaleName(q.key).toUpperCase()) : '—';
   $('#ladder').style.visibility = hideKey ? 'hidden' : '';
   const tag = $('#modeTag'); tag.textContent = r.duel ? 'BOSS DUEL' : r.level && r.level.daily ? 'DAILY CHALLENGE' : r.level ? `WORLD ${wNum(r.level.w)} · LEVEL ${r.level.i + 1}` : r.ladder ? `KEY SIGS · LEVEL ${r.ladder.lv + 1}` : (r.deg ? 'DEGREES · ' : '') + MN(r.mode); tag.classList.toggle('chaos', r.mode === 'chaos'); tag.classList.toggle('nova', r.mode === 'nova');
-  $('#hudQ').textContent = r.ladder ? `${Math.min(r.total + 1, r.ladder.qs.length)}/${r.ladder.qs.length}` : isTimed(r.mode) ? `${r.total+1}/${CHAOS_LEN}` : `${r.qInKey+1}/${QPK()}`;
+  $('#hudQ').textContent = r.ladder ? `${Math.min(r.total + 1, r.ladder.qs.length)}/${r.ladder.qs.length}` : isTimed(r.mode) ? `${r.total+1}/${CHAOS_LEN}` : shuffleOn(r) ? `${Math.min(r.total + 1, shuffleLen(r))}/${shuffleLen(r)}` : `${r.qInKey+1}/${QPK()}`;
   $('#hudScore').textContent = String(r.score).padStart(6, '0');
   $('#hudStreak').textContent = 'x' + r.streak;
   $('#hudHealth').hidden = r.mode === 'practice'; $('#hud').classList.toggle('nohealth', r.mode === 'practice');   // practice has no hearts
@@ -3241,6 +3244,7 @@ function applySettings(o){
   const t = {};
   if(Array.isArray(o.keys)){ const k = PLAY_ORDER.filter(id => o.keys.includes(id)); if(k.length) t.keys = k; }
   if(o.mode === 'practice' || o.mode === 'chaos') t.mode = o.mode;
+  if(o.order === 'shuffle' || o.order === 'order') t.order = o.order;
   if([3, 5, 8, 10].includes(+o.qpk)) t.qpk = +o.qpk;
   if(typeof o.deg === 'boolean') t.deg = o.deg;
   if(Number.isInteger(o.degFocus) && o.degFocus >= 0 && o.degFocus <= 7) t.degFocus = o.degFocus;
@@ -3265,6 +3269,7 @@ function applySettings(o){
   if(S.deg && 'degFocus' in t) S.degFocus = t.degFocus;
   if(t.mode) setChoice('mode', t.mode); else if(S.mode === 'nova' && t.keys) setChoice('mode', 'practice');
   if(t.qpk) setChoice('qpk', String(t.qpk));
+  S.order = t.order || 'order';   // not saved: only this teacher link shuffles
   if(t.clef) setClef(t.clef, false);
   if('ks' in t && t.ks !== S.ks){ if(t.ks) setChoice('scales', 'ks'); else setKs(false); }
   if(t.ksLevel){ S.ksLv = t.ksLevel - 1; S.ksOpenTo = S.ksLv; if(S.mode !== 'practice') setChoice('mode', 'practice'); syncQuick(); }   // the teacher's level is open even if not reached yet
@@ -3432,7 +3437,11 @@ function nextQuestion(){
   if(r.deg) return degQuestion();
   if(r.ladder) return ladderQuestion();
   if(r.ks) return ksQuestion();
-  if(r.mode === 'practice'){
+  if(r.mode === 'practice' && shuffleOn(r)){   // SHUFFLE THE KEYS (2026-12-10, teacher setting order:'shuffle'): every question on a random picked scale, no per-key blocks
+    if(r.total >= shuffleLen(r)) return endRun('victory');
+    key = pick(r.keys.filter(k => k !== r.lastKey)); r.keyIdx = r.keys.indexOf(key);
+    type = ['build', 'staff', 'piano'][r.total % 3];
+  } else if(r.mode === 'practice'){
     if(r.qInKey >= QPK()) return keyCleared();
     key = r.keys[r.keyIdx];
     // KEY SIG QUESTIONS: the last question for each scale names its key signature
@@ -3462,8 +3471,9 @@ function nextQuestion(){
   renderQuestion();
 }
 function renderQuestion(){
-  // Test mode: never ask the same question twice in a run (same scale, kind of question, degree and direction).
-  if(window.MTGTest && MTGTest.active && S.run && S.run.q && !S.run.ladder){   // a ladder level is planned up front (repeats are fine)
+  // Never ask the same question twice in a run (same scale, kind of question, degree and direction). Was test mode only; every run since 2026-12-10
+  // (David: students saw repeats). A question answered wrong is taken off the list (see whyWrong below), so it can come back for another try.
+  if(S.run && S.run.q && !S.run.ladder){   // a ladder level is planned up front (repeats are fine)
     const r = S.run, k = r.q, sig = [k.key, k.type, k.degree, k.dir].join('|'); r.seen = r.seen || new Set();
     if(r.seen.has(sig)){
       r.redo = (r.redo || 0) + 1;
@@ -3740,6 +3750,7 @@ function onWrong(){
     setTimeout(() => playMidi(keysOfPc(pcOf(q.answer))[0]), 350);
     explain(text, chips);
   } else {
+    if(r.seen) r.seen.delete([q.key, q.type, q.degree, q.dir].join('|'));   // missed: it may come back later in the run
     const [text, chips] = whyWrong(q);
     $('#noteG').classList.add('bad');
     setTimeout(() => drawGhost(q.answer), 350);
