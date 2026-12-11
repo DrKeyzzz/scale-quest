@@ -1860,7 +1860,7 @@ const levelLen = i => i < 2 ? 7 : 10, levelPass = i => i < 2 ? 5 : 8;   // same 
 const QPK = () => S.run && S.run.level ? S.run.level.n : S.qpk;
 // Shuffle the keys: a teacher link with order:'shuffle' and 2+ scales asks questions on random scales; length = scales x questions per scale, at most 40
 const shuffleOn = r => S.order === 'shuffle' && r && r.mode === 'practice' && !r.level && !r.ladder && !r.deg && !r.ks && r.keys.length > 1;
-const shuffleLen = r => Math.min(40, Math.max(10, r.keys.length * QPK()));
+const shuffleLen = r => Math.max(1, r.keys.length * QPK());   // exactly scales x questions per scale (2026-12-11: the hidden 40 cap was mine, not the teacher's)
 // KEY SIGNATURE LADDER levels (the ladder code is with the key signature questions further down)
 // Levels 1-2: 7 questions, pass 5 (David 2026-11-15: shorter to start); levels 3-9: 10 questions, pass 8. Stars: pass / one miss / all.
 const ladderLen = i => i < 2 ? 7 : 10, ladderPass = i => i < 2 ? 5 : 8;
@@ -3442,6 +3442,8 @@ function nextQuestion(){
     if(r.total >= shuffleLen(r)) return endRun('victory');
     key = pick(r.keys.filter(k => k !== r.lastKey)); r.keyIdx = r.keys.indexOf(key);
     type = ['build', 'staff', 'piano'][r.total % 3];
+    // a build question is one per key: once a key's build has been asked in this round, ask a staff or piano question instead (2026-12-11: 40 builds repeated)
+    if(type === 'build' && r.seen && r.seen.has([key, 'build', null, null].join('|'))) type = r.total % 2 ? 'staff' : 'piano';
   } else if(r.mode === 'practice'){
     if(r.qInKey >= QPK()) return keyCleared();
     key = r.keys[r.keyIdx];
