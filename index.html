@@ -3750,7 +3750,7 @@ function onWrong(){
     setTimeout(() => playMidi(keysOfPc(pcOf(q.answer))[0]), 350);
     explain(text, chips);
   } else {
-    if(r.seen) r.seen.delete([q.key, q.type, q.degree, q.dir].join('|'));   // missed: it may come back later in the run
+    if(r.seen && !(S.test && S.testRun)) r.seen.delete([q.key, q.type, q.degree, q.dir].join('|'));   // missed: it may come back later in practice (never in a test: tests don't repeat a question)
     const [text, chips] = whyWrong(q);
     $('#noteG').classList.add('bad');
     setTimeout(() => drawGhost(q.answer), 350);
