@@ -3251,6 +3251,7 @@ function applySettings(o){
   if(CLEFS[o.clef]) t.clef = o.clef;
   if(typeof o.ks === 'boolean') t.ks = o.ks;
   if(Number.isInteger(o.ksLevel) && o.ksLevel >= 1 && o.ksLevel <= 9){ t.ks = true; t.ksLevel = o.ksLevel; }
+  if(!('ks' in t) && Array.isArray(o.keys) && o.keys.length) t.ks = false;   // a teacher's scales always mean scale questions: the student's own saved Key signatures mode is turned off (2026-12-11: tests ran a short key-signature quiz)
   if(Number.isInteger(o.map) && o.map >= 1 && o.map <= MAP_WORLDS.length){   // Map levels assignment: storage world 1-7 (MAP_ORDER sets the order shown), levels mapFrom-mapTo (1-based)
     const w = o.map - 1, n = MAP_WORLDS[w].keys.length, a = Math.min(n, Math.max(1, Number.isInteger(o.mapFrom) ? o.mapFrom : 1));
     t.map = {w, a: a - 1, b: Math.min(n, Math.max(a, Number.isInteger(o.mapTo) && o.mapTo >= 1 ? o.mapTo : n)) - 1};
