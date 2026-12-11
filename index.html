@@ -5639,6 +5639,7 @@ async function tsBegin(){
 }
 async function tsEnd(r, {acc, total, final, reason}){
   const T = S.test, t = T.doc; S.testRun = false;
+  if(reason === 'quit' && r){ const planned = shuffleOn(r) ? shuffleLen(r) : (r.keys.length * QPK()); if(planned > total) acc = Math.round(acc * total / planned); }   // quitting a test early: unanswered questions count as wrong (2026-12-11)
   const value = tsMetric(acc, final), cur = T.result || {best: 0, tries: 1};
   const improved = value > cur.best;
   let saved = true;
