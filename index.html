@@ -5625,6 +5625,16 @@ function tsApply(t){
   if(t.settings) applySettings({clef: 'treble', ...t.settings, ...(pc ? {clef: pc} : {})}); else setClef('treble', false);
 }
 const tsRef = ({fs, db}) => fs.doc(db, 'test_results', S.test.id + '_' + sidOf(getProfile()));
+// Live progress (2026-12-14, same as shared/mtg-test.snippet.js): answers so far go to test_results.prog at most once a minute while a try runs
+let tsProgTimer = null;
+addEventListener('mtghist', e => { if(S.test && S.testRun && e.detail && e.detail.type === 'note'){ S.test.n = (S.test.n || 0) + 1; if(e.detail.ok) S.test.r = (S.test.r || 0) + 1; } });
+function tsProg(){
+  const T = S.test; if(TS_TRY || !T || !S.testRun || !getProfile() || (T.n || 0) === T.pn) return;
+  const n = Math.min(1000, T.n || 0), r = S.run; T.pn = T.n || 0;
+  let of = 0; try{ of = r ? (r.ladder ? r.ladder.qs.length : isTimed(r.mode) ? CHAOS_LEN : shuffleOn(r) ? shuffleLen(r) : (r.keys.length * QPK())) : 0; }catch(e){}
+  Cloud.run(({fs, db}) => fs.updateDoc(tsRef({fs, db}), {prog: {n, r: Math.min(n, T.r || 0), of: Math.min(1000, of || 0), at: fs.serverTimestamp()}, updated_at: fs.serverTimestamp()})).catch(() => {});
+}
+addEventListener('visibilitychange', () => { if(document.hidden) tsProg(); });
 async function tsBegin(){
   const T = S.test, t = T.doc, p = getProfile(); if((!p && !TS_TRY) || tsLeft() === 0) return;
   const clef = tsPick() ? (tsLocked() || T.clef) : ''; if(tsPick() && !clef) return;
@@ -5641,7 +5651,7 @@ async function tsBegin(){
   tsHide();
   if(clef && !TS_TRY) MTGClef.remember(clef);
   try{ tsApply(t); }catch(e){}
-  S.testRun = true; if(!TS_TRY) tsWatch();
+  S.testRun = true; T.n = 0; T.r = 0; T.pn = 0; clearInterval(tsProgTimer); if(!TS_TRY){ tsWatch(); tsProgTimer = setInterval(tsProg, 60000); }
   const mode = S.mode === 'nova' ? 'practice' : S.mode;
   if(mode === 'practice' && S.ks && t.settings && t.settings.ksLevel >= 1) S.ladderGo = S.ksLv;   // a key signature ladder test: that one level (7 questions on levels 1-2, 10 after)
   startRun(mode);
@@ -5664,7 +5674,7 @@ function tsWatch(){   // Pause / Resume / End from the teacher's dashboard while
   }); }).catch(() => {});
 }
 async function tsEnd(r, {acc, total, final, reason}){
-  const T = S.test, t = T.doc; S.testRun = false;
+  const T = S.test, t = T.doc; S.testRun = false; clearInterval(tsProgTimer);
   if(reason === 'quit' && r){ const planned = r.ladder ? r.ladder.qs.length : isTimed(r.mode) ? CHAOS_LEN : shuffleOn(r) ? shuffleLen(r) : (r.keys.length * QPK()); if(planned > total) acc = Math.round(acc * total / planned); }   // quitting a test early: unanswered questions count as wrong (2026-12-11)
   const value = tsMetric(acc, final), cur = T.result || {best: 0, tries: 1};
   // best try (2026-12-14, David): accuracy tests keep the highest accuracy, ties broken by points
@@ -5672,7 +5682,8 @@ async function tsEnd(r, {acc, total, final, reason}){
   let saved = true;
   {   // every finished try is saved (its result goes in the log); the best only changes when it improved
     const log = (Array.isArray(T.result && T.result.log) ? T.result.log : []).slice(); if(log.length) log[log.length - 1] = {...log[log.length - 1], e: Date.now(), v: Math.min(1000000, value)};
-    const next = {...T.result, ...(improved ? {best: Math.min(1000000, value), best_acc: Math.min(100, acc), best_score: Math.min(1000000, final)} : {}), log};
+    const {prog: _p, ...was} = T.result || {};   // a finished try drops its live progress
+    const next = {...was, ...(improved ? {best: Math.min(1000000, value), best_acc: Math.min(100, acc), best_score: Math.min(1000000, final)} : {}), log};
     if(TS_TRY) T.result = next;
     else try{ await Cloud.run(({fs, db}) => fs.setDoc(tsRef({fs, db}), {...next, updated_at: fs.serverTimestamp()})); T.result = next; }
     catch(e){ saved = false; }
