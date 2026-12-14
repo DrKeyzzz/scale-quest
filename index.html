@@ -2456,7 +2456,7 @@ function ddOptions(name){
     S.deg || S.ks ? {v: 'nova', t: MNt('nova'), d: `Off in ${S.ks ? 'Key signatures' : 'Scale degrees'} (it builds scales)`, locked: true}
       : novaUnlocked() ? {v: 'nova', t: MNt('nova'), d: `All 150 scales, ${CHAOS_LEN} questions, ${NOVA_HEARTS} hearts.`}
       : {v: 'nova', t: '🔒 ' + MNt('nova'), d: `Finish one ${MNs()} run to unlock`, locked: true}];
-  return [3, 5, 8, 10].map(n => ({v: String(n), t: `${n} per scale`}));
+  return [...new Set([3, 5, 8, 10, +S.qpk || 5])].sort((a, b) => a - b).map(n => ({v: String(n), t: `${n} per scale`}));   // a teacher's other number (1-20) shows too
 }
 function setChoice(name, v){
   if(S.run) return;
@@ -3231,7 +3231,7 @@ function applyFocusAfterSettings(label, t){
 }
 // ---------- teacher settings from the Assign page: ?settings=<base64url JSON> ----------
 // keys = scale ids (same as scale_assignment.keys), mode = practice | chaos (SUPERNOVA stays the student's own unlock),
-// qpk = 3 | 5 | 8 | 10, deg = Scale Degrees on/off, degFocus = 0 (none) or 1-7 (extra questions on that degree),
+// qpk = 1-20 (menu 3 | 5 | 8 | 10), deg = Scale Degrees on/off, degFocus = 0 (none) or 1-7 (extra questions on that degree),
 // clef = treble | bass | alto | grand (a test with no clef is treble).
 function decodeSettings(s){
   s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '=';
@@ -3245,7 +3245,7 @@ function applySettings(o){
   if(Array.isArray(o.keys)){ const k = PLAY_ORDER.filter(id => o.keys.includes(id)); if(k.length) t.keys = k; }
   if(o.mode === 'practice' || o.mode === 'chaos') t.mode = o.mode;
   if(o.order === 'shuffle' || o.order === 'order') t.order = o.order;
-  if([3, 5, 8, 10].includes(+o.qpk)) t.qpk = +o.qpk;
+  if(Number.isInteger(+o.qpk) && +o.qpk >= 1 && +o.qpk <= 20) t.qpk = +o.qpk;   // any 1-20 (2026-12-14: the test form has a number box)
   if(typeof o.deg === 'boolean') t.deg = o.deg;
   if(Number.isInteger(o.degFocus) && o.degFocus >= 0 && o.degFocus <= 7) t.degFocus = o.degFocus;
   if(CLEFS[o.clef]) t.clef = o.clef;
@@ -5662,7 +5662,8 @@ async function tsEnd(r, {acc, total, final, reason}){
   const T = S.test, t = T.doc; S.testRun = false;
   if(reason === 'quit' && r){ const planned = r.ladder ? r.ladder.qs.length : isTimed(r.mode) ? CHAOS_LEN : shuffleOn(r) ? shuffleLen(r) : (r.keys.length * QPK()); if(planned > total) acc = Math.round(acc * total / planned); }   // quitting a test early: unanswered questions count as wrong (2026-12-11)
   const value = tsMetric(acc, final), cur = T.result || {best: 0, tries: 1};
-  const improved = value > cur.best;
+  // best try (2026-12-14, David): accuracy tests keep the highest accuracy, ties broken by points
+  const improved = value > cur.best || (T.doc && T.doc.grade !== 'score' && value === cur.best && final > (+cur.best_score || 0));
   let saved = true;
   {   // every finished try is saved (its result goes in the log); the best only changes when it improved
     const log = (Array.isArray(T.result && T.result.log) ? T.result.log : []).slice(); if(log.length) log[log.length - 1] = {...log[log.length - 1], e: Date.now(), v: Math.min(1000000, value)};
@@ -5675,8 +5676,8 @@ async function tsEnd(r, {acc, total, final, reason}){
     <h2>${esc(t.name)}</h2>
     <h1>${early ? 'Test ended' : 'Test complete'}</h1>
     <div class="facts">
-      <div class="fact"><small>This try</small><b>${value}${tsUnit()}</b></div>
       <div class="fact"><small>Accuracy</small><b>${acc}%</b></div>
+      <div class="fact"><small>Points</small><b>${final}</b></div>
       <div class="fact"><small>Your best</small><b>${T.result.best}${tsUnit()}</b></div>
       <div class="fact"><small>Tries used</small><b>${T.result.tries}${t.tries ? ' / ' + t.tries : ''}</b></div>
     </div>
