@@ -1748,6 +1748,9 @@ html[data-skin="medieval"] .kmap p{margin:6px 0 0;font-size:15px;color:var(--dim
 <div class="chaos-intro" id="chaosIntro" hidden><p>CHAOS<br>MODE<small id="chaosMix"></small></p></div>
 
 <script>
+// Teacher try (2026-12-14, same as shared/mtg-test.snippet.js): ?test=<id>&try=1 plays as a guest in this tab (no minutes, coins or Stars) and saves nothing
+const TS_TRY = /[?&]test=/.test(location.search) && new URLSearchParams(location.search).get('try') === '1';
+if(TS_TRY){ try{ const was = sessionStorage.getItem('music_guest'); sessionStorage.setItem('music_guest', '1'); addEventListener('pagehide', () => { try{ if(was === null) sessionStorage.removeItem('music_guest'); else sessionStorage.setItem('music_guest', was); }catch(e){} }); }catch(e){} }
 /* ============================================================
    CLASSES, LEADERBOARDS & TEACHER DASHBOARD (Firebase)
    Shares the Rhythm Trainer's Firebase project, so the same class
@@ -5572,7 +5575,7 @@ function tsShow(main, {sound = false} = {}){
 }
 function tsHide(){ const el = $('#tsplash'); if(el) el.hidden = true; $('#app').inert = false; S.overlay = false; }
 const tsTries = t => t.tries ? (t.tries === 1 ? 'One and done' : `${t.tries} tries, best score counts`) : 'Unlimited tries, best score counts';
-const tsLeft = () => { const t = S.test.doc, u = S.test.result ? S.test.result.tries : 0; return t.tries ? Math.max(0, t.tries - u) : Infinity; };
+const tsLeft = () => { if(TS_TRY) return Infinity; const t = S.test.doc, u = S.test.result ? S.test.result.tries : 0; return t.tries ? Math.max(0, t.tries - u) : Infinity; };
 const tsMetric = (acc, final) => S.test.doc.grade === 'score' ? final : acc;
 const tsUnit = () => S.test.doc.grade === 'score' ? '' : '%';
 // "Student picks" clef (2026-12-09, mirrors shared/mtg-test.snippet.js): picked here before the first try, then locked
@@ -5583,14 +5586,15 @@ function tsLobby(note){
   if(pc && !lc && !MTGClef.clefs().includes(T.clef)) T.clef = MTGClef.remembered();
   const used = r ? r.tries : 0;
   const best = r && used ? `${r.best}${tsUnit()}` : '–';
-  const tst = (t && t.state) || 'run', block = left === 0 || tst !== 'run';
+  const tst = (t && t.state) || 'run', block = !TS_TRY && (left === 0 || tst !== 'run');
   const el = tsShow(`
+    ${TS_TRY ? '<p class="err" role="status" style="margin-top:0">Teacher try: this is what students see. Nothing is saved.</p>' : ''}
     <h2>${esc(String(t.className || ''))}</h2>
     <h1>This is a test</h1>
     <h2 style="color:#fff">${esc(t.name)}</h2>
     <p>Take your time. Read each question carefully and do your best. Once you begin, the settings are locked.</p>
     <div class="facts">
-      <div class="fact"><small>Student</small><b style="font-size:22px">${esc(p ? displayName(p) : '')}</b></div>
+      <div class="fact"><small>Student</small><b style="font-size:22px">${esc(TS_TRY ? 'Teacher try' : p ? displayName(p) : '')}</b></div>
       <div class="fact"><small>Tries</small><b style="font-size:22px">${esc(tsTries(t))}</b></div>
       ${pc ? (lc ? `<div class="fact"><small>Clef</small><b style="font-size:22px">${esc(MTGClef.name(lc))} 🔒</b></div>` : '') : `<div class="fact"><small>Clef</small><b style="font-size:22px">${esc(CLEFS[(t.settings && t.settings.clef) || 'treble'] ? CLEFS[(t.settings && t.settings.clef) || 'treble'].name : CL().name)}</b></div>`}
       ${t.settings && t.settings.ksLevel >= 1 && KS_LADDER[t.settings.ksLevel - 1] ? `<div class="fact"><small>Key signatures</small><b style="font-size:22px">Level ${t.settings.ksLevel}: ${esc(KS_LADDER[t.settings.ksLevel - 1].t)}</b></div>` : ''}
@@ -5622,21 +5626,22 @@ function tsApply(t){
 }
 const tsRef = ({fs, db}) => fs.doc(db, 'test_results', S.test.id + '_' + sidOf(getProfile()));
 async function tsBegin(){
-  const T = S.test, t = T.doc, p = getProfile(); if(!p || tsLeft() === 0) return;
+  const T = S.test, t = T.doc, p = getProfile(); if((!p && !TS_TRY) || tsLeft() === 0) return;
   const clef = tsPick() ? (tsLocked() || T.clef) : ''; if(tsPick() && !clef) return;
   const btn = $('#tsGo'); if(btn){ btn.disabled = true; btn.textContent = 'Starting...'; }
   const used = T.result ? T.result.tries : 0;
-  const next = {test: T.id, class_code: t.class_code, owner: t.owner, game: t.game, sid: sidOf(p), student: displayName(p), tries: used + 1,
+  const next = {test: T.id, class_code: t.class_code, owner: t.owner, game: t.game, sid: p ? sidOf(p) : '', student: p ? displayName(p) : 'Teacher try', tries: used + 1,
                 best: T.result ? T.result.best : 0, best_acc: T.result ? T.result.best_acc : 0, best_score: T.result ? T.result.best_score : 0, ...(clef ? {clef} : {}),
                 log: ((T.result && Array.isArray(T.result.log)) ? T.result.log : []).slice(-19).concat([{s: Date.now(), v: -1}])};   // each try (2026-12-11, same as shared/mtg-test.snippet.js)
-  try{
+  if(TS_TRY) T.result = next;   // teacher try: kept on this page only
+  else try{
     await Cloud.run(({fs, db, ...f}) => fs.setDoc(tsRef({fs, db}), {...next, updated_at: fs.serverTimestamp()}));
     T.result = next;
   } catch(e){ return tsLobby("Couldn't start the test: " + (e.message || 'check your internet connection') + ' Try again.'); }
   tsHide();
-  if(clef) MTGClef.remember(clef);
+  if(clef && !TS_TRY) MTGClef.remember(clef);
   try{ tsApply(t); }catch(e){}
-  S.testRun = true; tsWatch();
+  S.testRun = true; if(!TS_TRY) tsWatch();
   const mode = S.mode === 'nova' ? 'practice' : S.mode;
   if(mode === 'practice' && S.ks && t.settings && t.settings.ksLevel >= 1) S.ladderGo = S.ksLv;   // a key signature ladder test: that one level (7 questions on levels 1-2, 10 after)
   startRun(mode);
@@ -5668,7 +5673,8 @@ async function tsEnd(r, {acc, total, final, reason}){
   {   // every finished try is saved (its result goes in the log); the best only changes when it improved
     const log = (Array.isArray(T.result && T.result.log) ? T.result.log : []).slice(); if(log.length) log[log.length - 1] = {...log[log.length - 1], e: Date.now(), v: Math.min(1000000, value)};
     const next = {...T.result, ...(improved ? {best: Math.min(1000000, value), best_acc: Math.min(100, acc), best_score: Math.min(1000000, final)} : {}), log};
-    try{ await Cloud.run(({fs, db}) => fs.setDoc(tsRef({fs, db}), {...next, updated_at: fs.serverTimestamp()})); T.result = next; }
+    if(TS_TRY) T.result = next;
+    else try{ await Cloud.run(({fs, db}) => fs.setDoc(tsRef({fs, db}), {...next, updated_at: fs.serverTimestamp()})); T.result = next; }
     catch(e){ saved = false; }
   }
   const left = tsLeft(), early = reason === 'quit';
@@ -5681,7 +5687,7 @@ async function tsEnd(r, {acc, total, final, reason}){
       <div class="fact"><small>Your best</small><b>${T.result.best}${tsUnit()}</b></div>
       <div class="fact"><small>Tries used</small><b>${T.result.tries}${t.tries ? ' / ' + t.tries : ''}</b></div>
     </div>
-    ${saved ? `<p>${improved ? 'New best score saved for your teacher.' : 'Your best score stays saved for your teacher.'}</p>` : '<p class="err" role="alert">Your score could not be saved. Tell your teacher before you leave this page.</p>'}
+    ${TS_TRY ? '<p>Teacher try: nothing was saved.</p>' : saved ? `<p>${improved ? 'New best score saved for your teacher.' : 'Your best score stays saved for your teacher.'}</p>` : '<p class="err" role="alert">Your score could not be saved. Tell your teacher before you leave this page.</p>'}
     <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
       ${learnMissed(r).length ? '<button class="alt" type="button" id="tsLearn">📖 Learn what you missed</button>' : ''}
       ${left > 0 ? '<button class="go" type="button" id="tsAgain" data-focus>Take it again</button>' : ''}
@@ -5699,13 +5705,14 @@ async function initTest(){
   tsShow('<h2>Music Theory News Desk</h2><h1>Loading test</h1><p>One moment.</p>');
   const p = getProfile();
   if(!Cloud.on) return tsError('Tests need an internet connection.');
-  if(!p) return tsError('Sign in on the home page with your name and class code, then open the test again.');
+  if(!p && !TS_TRY) return tsError('Sign in on the home page with your name and class code, then open the test again.');
   try{
     const snap = await Cloud.run(({fs, db}) => fs.getDoc(fs.doc(db, 'tests', id)));
     if(!snap.exists()) return tsError("That test doesn't exist any more. Check the home page for your teacher's current tests.");
     const t = snap.data(); S.test.doc = t;
     if(t.game !== 'scale') return tsError('This test is for a different game. Open it from the home page.');
     const tms = v => v && typeof v.toMillis === 'function' ? v.toMillis() : v && v.seconds ? v.seconds * 1000 : 0, tnow = Date.now();
+    if(TS_TRY){ t.className = 'Teacher try'; S.test.result = null; tsApply(t); return tsLobby(); }   // open, closed or upcoming
     if(!t.open) return tsError('This test is closed right now. Ask your teacher to open it.');
     if(tms(t.opens_at) > tnow) return tsError('This test opens ' + new Date(tms(t.opens_at)).toLocaleString(undefined, {weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) + '.');
     if(tms(t.closes_at) && tms(t.closes_at) < tnow) return tsError('This test has ended.');
